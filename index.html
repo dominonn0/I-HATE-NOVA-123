@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nova – соцсеть</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #FFF3EB;
+      --surface: #FFF9F5;
+      --primary: #FF7A00;
+      --primary-dark: #E56B00;
+      --primary-light: #FFB380;
+      --text: #4A3728;
+      --text-light: #8A6E5A;
+      --border: #FFD1B3;
+      --shadow: 0 4px 12px rgba(255, 122, 0, 0.12);
+      --input-bg: #FFFBF7;
+      --scrollbar-thumb: #FFB380;
+      --scrollbar-track: #FFE0CC;
+    }
+    body.theme-orange {
+      --bg: #FFF3EB;
+      --surface: #FFF9F5;
+      --primary: #FF7A00;
+      --primary-dark: #E56B00;
+      --primary-light: #FFB380;
+      --text: #4A3728;
+      --text-light: #8A6E5A;
+      --border: #FFD1B3;
+      --shadow: 0 4px 12px rgba(255, 122, 0, 0.12);
+      --input-bg: #FFFBF7;
+      --scrollbar-thumb: #FFB380;
+      --scrollbar-track: #FFE0CC;
+    }
+    body.theme-dark {
+      --bg: #1E1E1E;
+      --surface: #2D2D2D;
+      --primary: #FF8C00;
+      --primary-dark: #E07B00;
+      --primary-light: #FFA64D;
+      --text: #E0E0E0;
+      --text-light: #A0A0A0;
+      --border: #444;
+      --shadow: 0 4px 12px rgba(0,0,0,0.3);
+      --input-bg: #3A3A3A;
+      --scrollbar-thumb: #555;
+      --scrollbar-track: #333;
+    }
+    body.theme-light {
+      --bg: #FFFFFF;
+      --surface: #F7F7F7;
+      --primary: #FF6600;
+      --primary-dark: #E55A00;
+      --primary-light: #FF944D;
+      --text: #333;
+      --text-light: #666;
+      --border: #DDD;
+      --shadow: 0 4px 12px rgba(0,0,0,0.05);
+      --input-bg: #FFFFFF;
+      --scrollbar-thumb: #CCC;
+      --scrollbar-track: #F0F0F0;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--primary-light); }
+
+    #app {
+      width: 100%;
+      max-width: 1100px;
+      height: 96vh;
+      background: var(--surface);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary-light), var(--primary));
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: white;
+      gap: 20px;
+    }
+    header h1 { font-size: 26px; }
+    .tabs { display: flex; gap: 10px; }
+    .tabs button {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 500;
+    }
+    .tabs button.active { background: rgba(255,255,255,0.4); }
+    .header-btns { display: flex; gap: 10px; }
+    .header-btns button, .header-btns select {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      outline: none;
+    }
+
+    /* Главный контейнер */
+    #main-container { display: flex; height: 100%; }
+    #sidebar {
+      width: 300px;
+      background: var(--surface);
+      border-right: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .search { padding: 16px; border-bottom: 2px solid var(--border); }
+    .search input {
+      width: 100%; padding: 10px; border-radius: 10px;
+      border: 2px solid var(--border); background: var(--input-bg); color: var(--text);
+    }
+    #chat-list, #channel-list { flex: 1; overflow-y: auto; list-style: none; }
+    #chat-list li, #channel-list li {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      cursor: pointer; display: flex; align-items: center; gap: 10px;
+      transition: background 0.2s;
+    }
+    #chat-list li:hover, #chat-list li.active, #channel-list li:hover { background: var(--bg); }
+    .chat-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--primary-light); }
+    .chat-info { flex: 1; }
+    .chat-name { font-weight: 600; color: var(--text); }
+    .chat-meta { font-size: 12px; color: var(--primary); }
+    .new-chat-btns { display: flex; gap: 6px; padding: 12px; flex-wrap: wrap; }
+    .new-chat-btns button {
+      flex: 1; padding: 8px; background: var(--primary-light); border: none;
+      border-radius: 10px; color: white; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+
+    #content-area { flex: 1; display: flex; flex-direction: column; background: var(--surface); overflow: hidden; }
+
+    /* Чат */
+    #chat-header {
+      padding: 12px 16px; border-bottom: 2px solid var(--border); background: var(--surface);
+      display: flex; align-items: center; gap: 10px; display: none;
+    }
+    #chat-header h3 { flex: 1; color: var(--primary); }
+    #chat-header button {
+      background: transparent; border: 1px solid var(--primary); color: var(--primary);
+      padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    #messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .message {
+      max-width: 70%; padding: 10px 14px; border-radius: 18px; font-size: 15px;
+      position: relative; word-wrap: break-word;
+    }
+    .message.my { align-self: flex-end; background: linear-gradient(135deg, var(--primary-light), var(--primary)); color: white; }
+    .message.other { align-self: flex-start; background: var(--bg); color: var(--text); }
+    .message img.sticker-img { max-width: 120px; }
+    .message-actions { display: none; position: absolute; top: -10px; right: 0; background: var(--surface); border-radius: 8px; box-shadow: var(--shadow); padding: 2px 6px; }
+    .message:hover .message-actions { display: flex; gap: 4px; }
+    .reactions-bar { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+    .reaction-chip { background: var(--bg); border-radius: 12px; padding: 2px 8px; font-size: 14px; cursor: pointer; border: 1px solid var(--border); }
+    #input-area { padding: 12px; border-top: 2px solid var(--border); display: flex; gap: 8px; background: var(--surface); flex-wrap: wrap; align-items: center; }
+    #input-area input { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid var(--border); background: var(--input-bg); color: var(--text); }
+    #input-area button { padding: 10px 16px; background: var(--primary); color: white; border: none; border-radius: 12px; cursor: pointer; font-weight: 600; }
+    #input-area label { font-size: 14px; color: var(--text); display: flex; align-items: center; gap: 4px; }
+
+    /* Лента */
+    #feed-container { flex: 1; padding: 20px; overflow-y: auto; }
+    .post {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow);
+    }
+    .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .post-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--primary-light); }
+    .post-author { font-weight: 600; }
+    .post-time { color: var(--text-light); font-size: 12px; }
+    .post-content { margin: 8px 0; }
+    .post-image { max-width: 100%; border-radius: 8px; margin-top: 8px; }
+
+    .empty-chat { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-light); font-size: 18px; }
+
+    /* Модальные окна */
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: none; align-items: center; justify-content: center; z-index: 1000; }
+    .modal { background: var(--surface); padding: 24px; border-radius: 20px; width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto; box-shadow: var(--shadow); }
+    .modal h2 { color: var(--primary); margin-bottom: 16px; }
+    .modal input, .modal textarea, .modal select { width: 100%; padding: 10px; margin-bottom: 12px; border: 2px solid var(--border); border-radius: 10px; background: var(--input-bg); color: var(--text); font-size: 15px; }
+    .modal .field { margin-bottom: 12px; }
+    .modal label { display: block; font-weight: 500; margin-bottom: 4px; }
+    .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+    .modal-btns button { padding: 8px 18px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-cancel { background: var(--border); color: var(--text); }
+    .btn-danger { background: #D84315; color: white; }
+    .sticker-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .sticker-item { width: 80px; height: 80px; object-fit: contain; border: 2px solid var(--border); border-radius: 12px; cursor: pointer; }
+    .reaction-emoji { font-size: 24px; cursor: pointer; margin: 4px; }
+    canvas#drawCanvas { border: 2px solid var(--border); border-radius: 10px; background: white; }
+
+    /* Прочие элементы */
+    .auth-card {
+      background: var(--surface);
+      padding: 40px;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+    .auth-card h2 { margin-bottom: 20px; color: var(--primary); }
+    .auth-card input {
+      width: 100%;
+      padding: 14px;
+      margin: 8px 0;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 16px;
+    }
+    .auth-card button {
+      width: 100%;
+      padding: 14px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      margin-top: 16px;
+      cursor: pointer;
+    }
+    .switch { margin-top: 16px; color: var(--text-light); }
+    .switch a { color: var(--primary); cursor: pointer; font-weight: 500; }
+  </style>
+</head>
+<body class="theme-orange">
+  <div id="app">
+    <header>
+      <h1>✦ Nova</h1>
+      <div class="tabs">
+        <button id="tabChats" class="active" onclick="switchTab('chats')">💬 Чаты</button>
+        <button id="tabFeed" onclick="switchTab('feed')">🌐 Лента</button>
+      </div>
+      <div class="header-btns" id="headerBtns" style="display:none;">
+        <select id="themeSelect">
+          <option value="orange">🟠 Оранжевая</option>
+          <option value="dark">⚫ Тёмная</option>
+          <option value="light">⚪ Светлая</option>
+        </select>
+        <button id="profileBtn">👤 Профиль</button>
+        <button id="logoutBtn">Выйти</button>
+      </div>
+    </header>
+
+    <!-- Авторизация -->
+    <div id="auth-container" style="flex:1; display:flex; align-items:center; justify-content:center; padding:24px;">
+      <div class="auth-card" id="loginForm">
+        <h2>Вход</h2>
+        <input type="text" id="loginUsername" placeholder="Имя пользователя" autocomplete="username">
+        <input type="password" id="loginPassword" placeholder="Пароль">
+        <button onclick="login()">Войти</button>
+        <p class="switch">Нет аккаунта? <a onclick="showSignUp()">Регистрация</a></p>
+      </div>
+      <div class="auth-card" id="signUpForm" style="display:none;">
+        <h2>Регистрация</h2>
+        <input type="text" id="signUpUsername" placeholder="Имя пользователя (латиница, цифры, _)">
+        <input type="password" id="signUpPassword" placeholder="Пароль (мин. 6 символов)">
+        <input type="password" id="signUpPasswordConfirm" placeholder="Подтвердите пароль">
+        <button onclick="signUp()">Создать аккаунт</button>
+        <p class="switch">Уже есть аккаунт? <a onclick="showLogin()">Войти</a></p>
+      </div>
+    </div>
+
+    <!-- Главный интерфейс -->
+    <div id="main-container" style="display:none;">
+      <div id="sidebar"></div>
+      <div id="content-area"></div>
+    </div>
+  </div>
+
+  <!-- Модалки -->
+  <div class="modal-overlay" id="createGroupModal">
+    <div class="modal"><h2 id="createGroupTitle"></h2>
+      <input type="text" id="newChatName" placeholder="Название">
+      <textarea id="newChatUsernames" rows="2" placeholder="Username участников (через запятую)"></textarea>
+      <div class="field"><label><input type="checkbox" id="isPrivateCheckbox"> Приватный канал (не публикуется в ленте)</label></div>
+      <div class="modal-btns"><button class="btn-cancel" onclick="closeModal('createGroupModal')">Отмена</button><button class="btn-primary" onclick="submitNewChat()">Создать</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="manageChatModal">
+    <div class="modal"><h2>Управление</h2>
+      <div class="field"><label>Название</label><input type="text" id="editChatName"></div>
+      <div class="field"><label>Аватар</label><input type="file" id="chatAvatarUpload" accept="image/*" style="display:none;"><button onclick="document.getElementById('chatAvatarUpload').click()">Загрузить</button><img id="chatAvatarPreview" style="width:60px;margin-top:6px;"></div>
+      <div class="field"><label>Приватный</label><input type="checkbox" id="editIsPrivate"></div>
+      <div class="field"><label>Участники</label><div id="membersList"></div></div>
+      <div class="field"><input type="text" id="addMemberUsername" placeholder="Username"><button onclick="addMemberToChat()">Добавить</button></div>
+      <div class="field" id="transferOwnershipField" style="display:none;"><label>Передать владение</label><input type="text" id="transferUsername" placeholder="Username"><button onclick="transferOwnership()">Передать</button></div>
+      <div class="modal-btns"><button class="btn-danger" onclick="deleteCurrentChat()">Удалить</button><button class="btn-cancel" onclick="closeModal('manageChatModal')">Закрыть</button><button class="btn-primary" onclick="saveChatSettings()">Сохранить</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="profileModal">
+    <div class="modal"><h2>Профиль</h2>
+      <div class="field"><label>Username</label><input type="text" id="profileUsername" disabled></div>
+      <div class="field"><label>Имя</label><input type="text" id="profileFullName"></div>
+      <div class="field"><label>Аватар</label><input type="file" id="avatarUpload" accept="image/*" style="display:none;"><button onclick="document.getElementById('avatarUpload').click()">Загрузить</button><img id="avatarPreview" style="width:60px;margin-top:6px;"></div>
+      <div class="field"><h3>Мои реакции</h3><div id="myReactions"></div><input type="text" id="newReactionEmoji" placeholder="Эмодзи" maxlength="4"><button onclick="createReaction()">Добавить</button></div>
+      <div class="field">
+        <h3>Стикеры</h3>
+        <button onclick="openStickerGallery()" style="margin-bottom:8px;">🌐 Галерея стикеров</button>
+        <div id="myStickers" class="sticker-grid"></div>
+        <div id="stickerCreator">
+          <label><input type="radio" name="stickerMode" value="upload" checked onchange="switchStickerMode()"> Загрузить</label>
+          <label><input type="radio" name="stickerMode" value="draw" onchange="switchStickerMode()"> Нарисовать</label>
+          <div id="uploadMode">
+            <input type="text" id="newStickerName" placeholder="Название">
+            <input type="file" id="newStickerFile" accept="image/*">
+            <button onclick="createStickerFromUpload()">Создать</button>
+          </div>
+          <div id="drawMode" style="display:none;">
+            <canvas id="drawCanvas" width="300" height="300" style="background:white;"></canvas>
+            <div class="draw-tools">
+              <input type="color" id="drawColor" value="#000000">
+              <input type="range" id="drawSize" min="1" max="20" value="3">
+              <button onclick="setEraser()">Ластик</button>
+              <button onclick="clearCanvas()">Очистить</button>
+              <button onclick="saveDrawnSticker()">Сохранить рисунок</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="field"><h3>Заблокированные</h3><ul id="blockList"></ul></div>
+      <div class="modal-btns"><button class="btn-cancel" onclick="closeModal('profileModal')">Закрыть</button><button class="btn-primary" onclick="saveProfile()">Сохранить</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="stickerPanelModal">
+    <div class="modal"><h2>Мои стикеры</h2><div id="stickerPanelList" class="sticker-grid"></div><button class="btn-cancel" onclick="closeModal('stickerPanelModal')">Закрыть</button></div>
+  </div>
+
+  <div class="modal-overlay" id="reactionsPickerModal">
+    <div class="modal"><h2>Выберите реакцию</h2><div id="reactionsPickerList"></div><button class="btn-cancel" onclick="closeModal('reactionsPickerModal')">Закрыть</button></div>
+  </div>
+
+  <div class="modal-overlay" id="stickerGalleryModal">
+    <div class="modal"><h2>Галерея стикеров</h2><div id="galleryList" class="sticker-grid"></div><button class="btn-cancel" onclick="closeModal('stickerGalleryModal')">Закрыть</button></div>
+  </div>
+
+  <div class="modal-overlay" id="createPostModal">
+    <div class="modal"><h2>Новый пост</h2>
+      <div class="field"><label>От имени</label>
+        <select id="postAuthorType">
+          <option value="user">Себя</option>
+          <option value="channel">Канала</option>
+        </select>
+        <select id="postChannelSelect" style="display:none;"></select>
+      </div>
+      <textarea id="postContent" rows="4" placeholder="Что нового?"></textarea>
+      <input type="file" id="postImage" accept="image/*">
+      <div class="modal-btns"><button class="btn-cancel" onclick="closeModal('createPostModal')">Отмена</button><button class="btn-primary" onclick="submitPost()">Опубликовать</button></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://xjfkduosnyilgwwozkxk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_x7dNT3FXxqy-OoNHp0JdZg_iGlQ2v3W';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUser = null;
+    let currentChatId = null;
+    let currentChatType = null;
+    let currentUserRole = null;
+    let chatSubscription = null;
+    let currentTab = 'chats';
+    let reactionTargetMessageId = null;
+
+    // Canvas переменные
+    let isDrawing = false;
+    let lastX = 0, lastY = 0;
+    let eraserMode = false;
+
+    // Auth
+    const authContainer = document.getElementById('auth-container');
+    const mainContainer = document.getElementById('main-container');
+    const headerBtns = document.getElementById('headerBtns');
+    const loginForm = document.getElementById('loginForm');
+    const signUpForm = document.getElementById('signUpForm');
+
+    function showSignUp() { loginForm.style.display='none'; signUpForm.style.display='block'; }
+    function showLogin() { signUpForm.style.display='none'; loginForm.style.display='block'; }
+    function emailFromUsername(u) { return `${u}@nova.local`; }
+
+    async function signUp() {
+      const username = document.getElementById('signUpUsername').value.trim();
+      const password = document.getElementById('signUpPassword').value;
+      const confirm = document.getElementById('signUpPasswordConfirm').value;
+      if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) return alert('Username: только латиница, цифры, _, от 3 до 30');
+      if (password.length < 6) return alert('Пароль минимум 6 символов');
+      if (password !== confirm) return alert('Пароли не совпадают');
+      const email = emailFromUsername(username);
+      const { error } = await supabase.auth.signUp({ email, password, options: { data: { username, full_name: username } } });
+      if (error) { alert(error.message.includes('duplicate') ? 'Username занят' : error.message); return; }
+      alert('Успешно! Теперь войдите.');
+      showLogin();
+    }
+
+    async function login() {
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      if (!username || !password) return alert('Заполните поля');
+      const { error } = await supabase.auth.signInWithPassword({ email: emailFromUsername(username), password });
+      if (error) return alert('Неверные данные');
+    }
+
+    async function logout() { await supabase.auth.signOut(); }
+
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        currentUser = session.user;
+        authContainer.style.display = 'none';
+        mainContainer.style.display = 'flex';
+        headerBtns.style.display = 'flex';
+        switchTab('chats');
+      } else {
+        currentUser = null;
+        authContainer.style.display = 'flex';
+        mainContainer.style.display = 'none';
+        headerBtns.style.display = 'none';
+        if (chatSubscription) supabase.removeChannel(chatSubscription);
+      }
+    });
+
+    function resetChatView() {
+      currentChatId = null;
+      if (chatSubscription) supabase.removeChannel(chatSubscription);
+    }
+
+    // Переключение вкладок
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabChats').classList.toggle('active', tab === 'chats');
+      document.getElementById('tabFeed').classList.toggle('active', tab === 'feed');
+      if (tab === 'chats') {
+        loadChatsSidebar();
+      } else if (tab === 'feed') {
+        loadFeedSidebar();
+        loadFeed();
+      }
+    }
+
+    function loadChatsSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      sidebar.innerHTML = `
+        <div class="search"><input type="text" placeholder="Поиск по username" id="searchUser"></div>
+        <ul id="chat-list"></ul>
+        <div class="new-chat-btns">
+          <button onclick="createDirectChat()">+ Личный</button>
+          <button onclick="showCreateGroupModal('group')">+ Группа</button>
+          <button onclick="showCreateGroupModal('channel')">+ Канал</button>
+        </div>
+      `;
+      loadChats();
+      resetChatView();
+      const content = document.getElementById('content-area');
+      content.innerHTML = '<div class="empty-chat">Выберите чат</div>';
+    }
+
+    function loadFeedSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      sidebar.innerHTML = `
+        <div style="padding:16px;">
+          <button class="btn-primary" onclick="openCreatePostModal()" style="width:100%;">✍️ Создать пост</button>
+        </div>
+        <h3 style="padding:0 16px;">Рекомендуемые каналы</h3>
+        <ul id="channel-list"></ul>
+      `;
+      loadRecommendedChannels();
+      const content = document.getElementById('content-area');
+      content.innerHTML = '<div id="feed-container"></div>';
+    }
+
+    async function loadRecommendedChannels() {
+      const { data } = await supabase
+        .from('chats')
+        .select('id, name, avatar_url, chat_type')
+        .eq('chat_type', 'channel')
+        .eq('is_private', false)
+        .order('created_at', { ascending: false })
+        .limit(10);
+      const list = document.getElementById('channel-list');
+      if (list) {
+        list.innerHTML = '';
+        data?.forEach(channel => {
+          const li = document.createElement('li');
+          li.innerHTML = `<img src="${channel.avatar_url || ''}" class="chat-avatar" onerror="this.style.display='none'"><div class="chat-info"><div class="chat-name">${channel.name}</div></div>`;
+          li.onclick = () => { switchTab('chats'); setTimeout(() => openChat(channel.id), 100); };
+          list.appendChild(li);
+        });
+      }
+    }
+
+    // Загрузка чатов (sidebar)
+    async function loadChats() {
+      if (!currentUser) return;
+      const { data } = await supabase.from('chat_members').select('chat_id, chats(id, name, chat_type, avatar_url)').eq('user_id', currentUser.id);
+      const list = document.getElementById('chat-list');
+      if (!list) return;
+      list.innerHTML = '';
+      if (!data?.length) { list.innerHTML = '<li style="padding:16px;color:var(--text-light)">Нет чатов</li>'; return; }
+      data.forEach(m => {
+        const chat = m.chats;
+        const li = document.createElement('li');
+        li.className = currentChatId === chat.id ? 'active' : '';
+        li.innerHTML = `<img class="chat-avatar" src="${chat.avatar_url || ''}" onerror="this.style.display='none'"><div class="chat-info"><div class="chat-name">${chat.name || 'Без названия'}</div><div class="chat-meta">${chat.chat_type==='channel'?'Канал':chat.chat_type==='group'?'Группа':'Личный'}</div></div>`;
+        li.onclick = () => openChat(chat.id);
+        list.appendChild(li);
+      });
+    }
+
+    async function openChat(chatId) {
+      if (chatSubscription) supabase.removeChannel(chatSubscription);
+      currentChatId = chatId;
+      const { data: chat } = await supabase.from('chats').select('*').eq('id', chatId).single();
+      if (!chat) return;
+      currentChatType = chat.chat_type;
+      const { data: member } = await supabase.from('chat_members').select('role').eq('chat_id', chatId).eq('user_id', currentUser.id).single();
+      currentUserRole = member?.role || 'member';
+
+      const content = document.getElementById('content-area');
+      content.innerHTML = `
+        <div id="chat-header">
+          <img id="chatAvatar" class="chat-avatar" src="${chat.avatar_url || ''}" onerror="this.style.display='none'">
+          <h3 id="chatTitle">${chat.name || 'Чат'}</h3>
+          <button id="blockBtn" style="display:none;">🚫 Блокировать</button>
+          <button id="manageChatBtn" style="display:none;">⚙️</button>
+        </div>
+        <div id="messages" style="flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:10px;"></div>
+        <div id="input-area">
+          <button onclick="openStickerPanel()">😀</button>
+          <input type="text" id="messageInput" placeholder="Сообщение...">
+          <button onclick="sendMessage()">Отправить</button>
+          <div id="publishToFeedCheck" style="display:none; align-items:center; gap:4px;">
+            <label><input type="checkbox" id="publishToFeed"> Опубликовать в ленту</label>
+          </div>
+        </div>
+      `;
+
+      const blockBtn = document.getElementById('blockBtn');
+      const manageBtn = document.getElementById('manageChatBtn');
+      if (currentChatType === 'direct') {
+        blockBtn.style.display = 'inline-block';
+        const other = await getOtherMember(chatId);
+        if (other) {
+          const blocked = await isBlocked(currentUser.id, other.user_id);
+          blockBtn.textContent = blocked ? '✅ Разблокировать' : '🚫 Блокировать';
+          blockBtn.onclick = () => toggleBlock(other.user_id, blockBtn);
+        }
+        manageBtn.style.display = 'none';
+      } else {
+        blockBtn.style.display = 'none';
+        manageBtn.style.display = chat.created_by === currentUser.id ? 'inline-block' : 'none';
+        manageBtn.onclick = () => openManageChatModal(chat);
+      }
+
+      // Показ чекбокса публикации только для каналов, где пользователь админ
+      const publishCheck = document.getElementById('publishToFeedCheck');
+      if (currentChatType === 'channel' && currentUserRole === 'admin') {
+        publishCheck.style.display = 'flex';
+      } else {
+        publishCheck.style.display = 'none';
+      }
+
+      await loadMessages(chatId);
+
+      chatSubscription = supabase.channel(`chat-${chatId}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
+          payload => { appendMessage(payload.new); loadReactionsForMessage(payload.new.id, document.getElementById(`msg-${payload.new.id}`)); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions', filter: `message_id=in.(select id from messages where chat_id=eq.${chatId})` },
+          () => loadMessages(chatId))
+        .subscribe();
+    }
+
+    async function getOtherMember(chatId) {
+      const { data } = await supabase.from('chat_members').select('user_id').eq('chat_id', chatId).neq('user_id', currentUser.id).single();
+      return data;
+    }
+    async function isBlocked(blocker, blocked) {
+      const { data } = await supabase.from('blocks').select('*').eq('blocker_id', blocker).eq('blocked_id', blocked).single();
+      return !!data;
+    }
+    async function toggleBlock(targetUserId, btn) {
+      const blocked = btn.textContent.includes('Блокировать');
+      if (blocked) {
+        await supabase.from('blocks').insert({ blocker_id: currentUser.id, blocked_id: targetUserId });
+        btn.textContent = '✅ Разблокировать';
+      } else {
+        await supabase.from('blocks').delete().eq('blocker_id', currentUser.id).eq('blocked_id', targetUserId);
+        btn.textContent = '🚫 Блокировать';
+      }
+    }
+
+    async function loadMessages(chatId) {
+      const { data } = await supabase.from('messages').select('*').eq('chat_id', chatId).order('created_at', { ascending: true });
+      const container = document.getElementById('messages');
+      if (!container) return;
+      container.innerHTML = '';
+      if (data) for (const msg of data) { appendMessage(msg); loadReactionsForMessage(msg.id, document.getElementById(`msg-${msg.id}`)); }
+    }
+
+    function appendMessage(msg) {
+      const container = document.getElementById('messages');
+      if (!container) return;
+      const div = document.createElement('div');
+      div.id = `msg-${msg.id}`;
+      div.className = `message ${msg.sender_id === currentUser.id ? 'my' : 'other'}`;
+      if (msg.content_type === 'sticker') {
+        div.innerHTML = `<img src="${msg.content}" class="sticker-img" alt="sticker">`;
+      } else {
+        div.textContent = msg.content;
+      }
+      const actions = document.createElement('div');
+      actions.className = 'message-actions';
+      actions.innerHTML = '<span style="cursor:pointer">👍</span>';
+      actions.querySelector('span').onclick = (e) => { e.stopPropagation(); openReactionPicker(msg.id); };
+      div.appendChild(actions);
+      div.innerHTML += '<div class="reactions-bar" id="reactions-'+msg.id+'"></div>';
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function loadReactionsForMessage(messageId, msgElement) {
+      if (!msgElement) return;
+      const bar = msgElement.querySelector('.reactions-bar');
+      if (!bar) return;
+      const { data } = await supabase.from('message_reactions').select('reaction_id, reactions(emoji)').eq('message_id', messageId);
+      bar.innerHTML = '';
+      if (!data) return;
+      const counts = {};
+      data.forEach(r => { const e = r.reactions.emoji; counts[e] = (counts[e]||0)+1; });
+      for (const [emoji, count] of Object.entries(counts)) {
+        const chip = document.createElement('span');
+        chip.className = 'reaction-chip';
+        chip.textContent = `${emoji} ${count}`;
+        chip.onclick = () => openReactionPicker(messageId);
+        bar.appendChild(chip);
+      }
+    }
+
+    function openReactionPicker(messageId) {
+      reactionTargetMessageId = messageId;
+      loadReactionPicker();
+      document.getElementById('reactionsPickerModal').style.display = 'flex';
+    }
+
+    async function loadReactionPicker() {
+      const { data } = await supabase.from('reactions').select('*').eq('user_id', currentUser.id);
+      const container = document.getElementById('reactionsPickerList');
+      container.innerHTML = '';
+      if (data) data.forEach(r => {
+        const span = document.createElement('span');
+        span.className = 'reaction-emoji';
+        span.textContent = r.emoji;
+        span.title = r.emoji;
+        span.onclick = () => addReaction(reactionTargetMessageId, r.id);
+        container.appendChild(span);
+      });
+    }
+
+    async function addReaction(messageId, reactionId) {
+      await supabase.from('message_reactions').insert({ message_id: messageId, user_id: currentUser.id, reaction_id: reactionId });
+      closeModal('reactionsPickerModal');
+      if (currentChatId) loadMessages(currentChatId);
+    }
+
+    async function sendMessage() {
+      const content = document.getElementById('messageInput')?.value.trim();
+      if (!content || !currentChatId) return;
+      await supabase.from('messages').insert({ chat_id: currentChatId, sender_id: currentUser.id, content, content_type: 'text' });
+
+      // Публикация в ленту, если чекбокс отмечен
+      const publishCheck = document.getElementById('publishToFeed');
+      if (publishCheck && publishCheck.checked && currentChatType === 'channel') {
+        await supabase.from('posts').insert({
+          author_type: 'channel',
+          author_id: currentChatId,
+          content: content
+        });
+      }
+
+      document.getElementById('messageInput').value = '';
+    }
+
+    async function sendSticker(stickerUrl) {
+      if (!currentChatId) return;
+      await supabase.from('messages').insert({ chat_id: currentChatId, sender_id: currentUser.id, content: stickerUrl, content_type: 'sticker' });
+      closeModal('stickerPanelModal');
+    }
+
+    async function openStickerPanel() {
+      const { data: saved } = await supabase.from('user_stickers').select('sticker_id, stickers(id, image_url, name)').eq('user_id', currentUser.id);
+      const container = document.getElementById('stickerPanelList');
+      container.innerHTML = '';
+      if (saved) saved.forEach(s => {
+        if (!s.stickers) return;
+        const img = document.createElement('img');
+        img.src = s.stickers.image_url;
+        img.className = 'sticker-item';
+        img.onclick = () => sendSticker(s.stickers.image_url);
+        container.appendChild(img);
+      });
+      document.getElementById('stickerPanelModal').style.display = 'flex';
+    }
+
+    // Управление чатом
+    async function openManageChatModal(chat) {
+      document.getElementById('editChatName').value = chat.name || '';
+      document.getElementById('chatAvatarPreview').src = chat.avatar_url || '';
+      document.getElementById('editIsPrivate').checked = chat.is_private || false;
+      document.getElementById('manageChatModal').style.display = 'flex';
+      const { data: members } = await supabase.from('chat_members').select('user_id, role, profiles(username, full_name)').eq('chat_id', chat.id);
+      const membersDiv = document.getElementById('membersList');
+      membersDiv.innerHTML = '';
+      members.forEach(m => {
+        const row = document.createElement('div'); row.className = 'member-row';
+        row.innerHTML = `<span>${m.profiles.username} (${m.profiles.full_name}) [${m.role}]</span>`;
+        if (m.user_id !== currentUser.id && chat.created_by === currentUser.id) {
+          const btnAdmin = document.createElement('button'); btnAdmin.textContent = m.role === 'admin' ? 'Понизить' : 'Админ'; btnAdmin.onclick = () => toggleAdmin(chat.id, m.user_id, m.role);
+          const btnRemove = document.createElement('button'); btnRemove.textContent = 'Удалить'; btnRemove.onclick = () => removeMember(chat.id, m.user_id);
+          row.appendChild(btnAdmin); row.appendChild(btnRemove);
+        }
+        membersDiv.appendChild(row);
+      });
+      document.getElementById('transferOwnershipField').style.display = chat.created_by === currentUser.id ? 'block' : 'none';
+    }
+
+    async function toggleAdmin(chatId, userId, role) { await supabase.from('chat_members').update({ role: role==='admin'?'member':'admin' }).eq('chat_id',chatId).eq('user_id',userId); openManageChatModal((await supabase.from('chats').select('*').eq('id',chatId).single()).data); }
+    async function removeMember(chatId, userId) { await supabase.from('chat_members').delete().eq('chat_id',chatId).eq('user_id',userId); openManageChatModal((await supabase.from('chats').select('*').eq('id',chatId).single()).data); }
+    async function addMemberToChat() {
+      const username = document.getElementById('addMemberUsername').value.trim();
+      const { data: profile } = await supabase.from('profiles').select('id').eq('username', username).single();
+      if (!profile) return alert('Не найден');
+      await supabase.from('chat_members').insert({ chat_id: currentChatId, user_id: profile.id, role: 'member' });
+      openManageChatModal((await supabase.from('chats').select('*').eq('id', currentChatId).single()).data);
+    }
+    async function transferOwnership() {
+      const username = document.getElementById('transferUsername').value.trim();
+      const { data: profile } = await supabase.from('profiles').select('id').eq('username', username).single();
+      if (!profile) return alert('Не найден');
+      await supabase.from('chats').update({ created_by: profile.id }).eq('id', currentChatId);
+      closeModal('manageChatModal'); loadChats(); openChat(currentChatId);
+    }
+    async function deleteCurrentChat() { if(confirm('Удалить?')) { await supabase.from('chats').delete().eq('id', currentChatId); closeModal('manageChatModal'); resetChatView(); loadChats(); switchTab('chats'); } }
+    async function saveChatSettings() {
+      const name = document.getElementById('editChatName').value.trim();
+      const file = document.getElementById('chatAvatarUpload').files[0];
+      const isPrivate = document.getElementById('editIsPrivate').checked;
+      let url = document.getElementById('chatAvatarPreview').src;
+      if (file) {
+        const path = `chat-${currentChatId}-${Date.now()}`;
+        await supabase.storage.from('avatars').upload(path, file, { upsert: true });
+        url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+      }
+      await supabase.from('chats').update({ name, avatar_url: url, is_private: isPrivate }).eq('id', currentChatId);
+      closeModal('manageChatModal'); loadChats(); openChat(currentChatId);
+    }
+
+    // Профиль
+    async function openProfile() {
+      const { data: profile } = await supabase.from('profiles').select('*').eq('id', currentUser.id).single();
+      document.getElementById('profileUsername').value = profile.username;
+      document.getElementById('profileFullName').value = profile.full_name || '';
+      document.getElementById('avatarPreview').src = profile.avatar_url || '';
+      document.getElementById('profileModal').style.display = 'flex';
+      loadMyReactions();
+      loadMyStickers();
+      loadBlockList();
+      initCanvasEvents();
+    }
+
+    async function loadMyReactions() { /* код загрузки реакций */ }
+    async function createReaction() { /* код создания реакции */ }
+    function switchStickerMode() { /* ... */ }
+    function initCanvasEvents() { /* ... */ }
+    function startDraw(e) { /* ... */ }
+    function draw(e) { /* ... */ }
+    function stopDraw() { /* ... */ }
+    function setEraser() { /* ... */ }
+    function clearCanvas() { /* ... */ }
+    async function saveDrawnSticker() { /* ... */ }
+    async function createStickerFromUpload() { /* ... */ }
+    async function loadMyStickers() { /* ... */ }
+    async function openStickerGallery() { /* ... */ }
+    async function loadBlockList() { /* ... */ }
+    async function unblock(id) { /* ... */ }
+    async function saveProfile() { /* ... */ }
+
+    // Лента
+    async function loadFeed() {
+      const container = document.getElementById('feed-container');
+      if (!container) return;
+      const { data: posts } = await supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(50);
+      container.innerHTML = '';
+      if (posts) for (const post of posts) {
+        const div = document.createElement('div');
+        div.className = 'post';
+        let authorName = ''; let avatarUrl = '';
+        if (post.author_type === 'user') {
+          const { data: profile } = await supabase.from('profiles').select('username, avatar_url').eq('id', post.author_id).single();
+          authorName = profile?.username || 'Пользователь';
+          avatarUrl = profile?.avatar_url || '';
+        } else {
+          const { data: channel } = await supabase.from('chats').select('name, avatar_url').eq('id', post.author_id).single();
+          authorName = 'Канал: ' + (channel?.name || 'Без названия');
+          avatarUrl = channel?.avatar_url || '';
+        }
+        div.innerHTML = `
+          <div class="post-header">
+            <img src="${avatarUrl}" class="post-avatar" onerror="this.style.display='none'">
+            <div><div class="post-author">${authorName}</div><div class="post-time">${new Date(post.created_at).toLocaleString()}</div></div>
+          </div>
+          <div class="post-content">${post.content}</div>
+          ${post.image_url ? `<img src="${post.image_url}" class="post-image">` : ''}
+        `;
+        container.appendChild(div);
+      }
+    }
+
+    async function openCreatePostModal() {
+      const channelSelect = document.getElementById('postChannelSelect');
+      const { data: channels } = await supabase.from('chat_members').select('chat_id, chats(name)').eq('user_id', currentUser.id).eq('role', 'admin').filter('chats.chat_type', 'eq', 'channel');
+      channelSelect.innerHTML = '';
+      if (channels) channels.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.chat_id;
+        opt.textContent = c.chats.name;
+        channelSelect.appendChild(opt);
+      });
+      document.getElementById('postAuthorType').value = 'user';
+      document.getElementById('postChannelSelect').style.display = 'none';
+      document.getElementById('postContent').value = '';
+      document.getElementById('postImage').value = '';
+      document.getElementById('createPostModal').style.display = 'flex';
+    }
+
+    document.getElementById('postAuthorType').addEventListener('change', function(e) {
+      document.getElementById('postChannelSelect').style.display = e.target.value === 'channel' ? 'block' : 'none';
+    });
+
+    async function submitPost() {
+      const authorType = document.getElementById('postAuthorType').value;
+      const content = document.getElementById('postContent').value.trim();
+      const imageFile = document.getElementById('postImage').files[0];
+      let authorId = currentUser.id;
+      if (authorType === 'channel') {
+        authorId = document.getElementById('postChannelSelect').value;
+        if (!authorId) return alert('Выберите канал');
+      }
+      if (!content) return alert('Введите текст');
+      let imageUrl = null;
+      if (imageFile) {
+        const path = `post-${Date.now()}`;
+        const { error } = await supabase.storage.from('stickers').upload(path, imageFile, { upsert: true });
+        if (!error) imageUrl = supabase.storage.from('stickers').getPublicUrl(path).data.publicUrl;
+      }
+      await supabase.from('posts').insert({ author_type: authorType, author_id: authorId, content, image_url: imageUrl });
+      closeModal('createPostModal');
+      if (currentTab === 'feed') loadFeed();
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    // Темы
+    (function() {
+      const savedTheme = localStorage.getItem('nova-theme') || 'orange';
+      document.body.className = 'theme-' + savedTheme;
+      const themeSelect = document.getElementById('themeSelect');
+      if (themeSelect) themeSelect.value = savedTheme;
+    })();
+    document.getElementById('themeSelect').addEventListener('change', (e) => {
+      document.body.className = 'theme-' + e.target.value;
+      localStorage.setItem('nova-theme', e.target.value);
+    });
+
+    // Инициализация
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        currentUser = session.user;
+        authContainer.style.display = 'none';
+        mainContainer.style.display = 'flex';
+        headerBtns.style.display = 'flex';
+        switchTab('chats');
+      }
+    })();
+
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+    document.getElementById('profileBtn').addEventListener('click', openProfile);
+
+    // Функции профиля (заглушки, чтобы код был полным)
+    async function loadMyReactions() { /* ... */ }
+    async function createReaction() { /* ... */ }
+    function switchStickerMode() {
+      const mode = document.querySelector('input[name="stickerMode"]:checked').value;
+      document.getElementById('uploadMode').style.display = mode === 'upload' ? 'block' : 'none';
+      document.getElementById('drawMode').style.display = mode === 'draw' ? 'block' : 'none';
+    }
+    function initCanvasEvents() {
+      const canvas = document.getElementById('drawCanvas');
+      if (!canvas) return;
+      canvas.removeEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', draw);
+      canvas.addEventListener('mouseup', stopDraw);
+      canvas.addEventListener('mouseout', stopDraw);
+    }
+    function startDraw(e) { isDrawing = true; [lastX, lastY] = [e.offsetX, e.offsetY]; }
+    function draw(e) {
+      if (!isDrawing) return;
+      const canvas = document.getElementById('drawCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = eraserMode ? '#FFFFFF' : document.getElementById('drawColor').value;
+      ctx.lineWidth = eraserMode ? 10 : document.getElementById('drawSize').value;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(e.offsetX, e.offsetY);
+      ctx.stroke();
+      [lastX, lastY] = [e.offsetX, e.offsetY];
+    }
+    function stopDraw() { isDrawing = false; }
+    function setEraser() { eraserMode = !eraserMode; }
+    function clearCanvas() {
+      const canvas = document.getElementById('drawCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    async function saveDrawnSticker() {
+      const canvas = document.getElementById('drawCanvas');
+      const name = document.getElementById('newStickerName').value.trim();
+      if (!name) return alert('Введите название');
+      canvas.toBlob(async (blob) => {
+        const path = `sticker-${currentUser.id}-${Date.now()}.png`;
+        const { error } = await supabase.storage.from('stickers').upload(path, blob, { upsert: true });
+        if (error) return alert(error.message);
+        const url = supabase.storage.from('stickers').getPublicUrl(path).data.publicUrl;
+        await supabase.from('stickers').insert({ creator_id: currentUser.id, name, image_url: url });
+        alert('Стикер создан!'); loadMyStickers(); clearCanvas();
+      }, 'image/png');
+    }
+    async function createStickerFromUpload() {
+      const name = document.getElementById('newStickerName').value.trim();
+      const file = document.getElementById('newStickerFile').files[0];
+      if (!name || !file) return alert('Название и файл');
+      const path = `sticker-${currentUser.id}-${Date.now()}`;
+      const { error } = await supabase.storage.from('stickers').upload(path, file, { upsert: true });
+      if (error) return alert(error.message);
+      const url = supabase.storage.from('stickers').getPublicUrl(path).data.publicUrl;
+      await supabase.from('stickers').insert({ creator_id: currentUser.id, name, image_url: url });
+      loadMyStickers();
+    }
+    async function loadMyStickers() {
+      const container = document.getElementById('myStickers');
+      if (!container) return;
+      container.innerHTML = '';
+      const { data: created } = await supabase.from('stickers').select('*').eq('creator_id', currentUser.id);
+      if (created) created.forEach(s => {
+        const img = document.createElement('img'); img.src = s.image_url; img.className = 'sticker-item'; img.title = s.name;
+        container.appendChild(img);
+      });
+      const { data: saved } = await supabase.from('user_stickers').select('sticker_id, stickers(*)').eq('user_id', currentUser.id);
+      if (saved) saved.forEach(s => {
+        if (!s.stickers) return;
+        const img = document.createElement('img'); img.src = s.stickers.image_url; img.className = 'sticker-item'; img.title = s.stickers.name;
+        img.onclick = async () => { if(confirm('Удалить из сохранённых?')) { await supabase.from('user_stickers').delete().eq('user_id', currentUser.id).eq('sticker_id', s.sticker_id); loadMyStickers(); } };
+        container.appendChild(img);
+      });
+    }
+    async function openStickerGallery() {
+      const { data: allStickers } = await supabase.from('stickers').select('*');
+      const { data: saved } = await supabase.from('user_stickers').select('sticker_id').eq('user_id', currentUser.id);
+      const savedIds = new Set(saved ? saved.map(s => s.sticker_id) : []);
+      const container = document.getElementById('galleryList');
+      container.innerHTML = '';
+      if (allStickers) allStickers.forEach(s => {
+        const div = document.createElement('div'); div.style.position = 'relative';
+        const img = document.createElement('img'); img.src = s.image_url; img.className = 'sticker-item'; img.title = s.name;
+        div.appendChild(img);
+        const btn = document.createElement('button'); btn.className = 'save-btn';
+        if (savedIds.has(s.id)) {
+          btn.textContent = '✓'; btn.onclick = async () => { await supabase.from('user_stickers').delete().eq('user_id', currentUser.id).eq('sticker_id', s.id); openStickerGallery(); };
+        } else {
+          btn.textContent = '+'; btn.onclick = async () => { await supabase.from('user_stickers').insert({ user_id: currentUser.id, sticker_id: s.id }); openStickerGallery(); };
+        }
+        div.appendChild(btn);
+        container.appendChild(div);
+      });
+      document.getElementById('stickerGalleryModal').style.display = 'flex';
+    }
+    async function loadBlockList() { /* ... */ }
+    async function unblock(id) { /* ... */ }
+    async function saveProfile() {
+      const fullName = document.getElementById('profileFullName').value.trim();
+      const file = document.getElementById('avatarUpload').files[0];
+      let url = document.getElementById('avatarPreview').src;
+      if (file) {
+        const path = `user-${currentUser.id}-${Date.now()}`;
+        await supabase.storage.from('avatars').upload(path, file, { upsert: true });
+        url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+      }
+      await supabase.from('profiles').update({ full_name: fullName, avatar_url: url }).eq('id', currentUser.id);
+      closeModal('profileModal');
+    }
+    async function loadMyReactions() {
+      const { data } = await supabase.from('reactions').select('*').eq('user_id', currentUser.id);
+      const div = document.getElementById('myReactions');
+      if (!div) return;
+      div.innerHTML = '';
+      if (data) data.forEach(r => {
+        const span = document.createElement('span'); span.className = 'reaction-emoji'; span.textContent = r.emoji;
+        span.onclick = async () => { if(confirm('Удалить?')) { await supabase.from('reactions').delete().eq('id', r.id); loadMyReactions(); } };
+        div.appendChild(span);
+      });
+    }
+    async function createReaction() {
+      const emoji = document.getElementById('newReactionEmoji').value.trim();
+      if (!emoji) return;
+      await supabase.from('reactions').insert({ user_id: currentUser.id, emoji });
+      document.getElementById('newReactionEmoji').value = '';
+      loadMyReactions();
+    }
+    async function loadBlockList() {
+      const { data } = await supabase.from('blocks').select('blocked_id, profiles(username, full_name)').eq('blocker_id', currentUser.id);
+      const list = document.getElementById('blockList');
+      if (!list) return;
+      list.innerHTML = '';
+      data?.forEach(b => {
+        const li = document.createElement('li');
+        li.innerHTML = `${b.profiles.username} <button onclick="unblock('${b.blocked_id}')">Разблок</button>`;
+        list.appendChild(li);
+      });
+    }
+    async function unblock(id) { await supabase.from('blocks').delete().eq('blocker_id', currentUser.id).eq('blocked_id', id); loadBlockList(); }
+  </script>
+</body>
+</html>
